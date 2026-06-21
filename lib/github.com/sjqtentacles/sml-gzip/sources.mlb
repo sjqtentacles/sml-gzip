@@ -1,0 +1,43 @@
+(* Source files for sml-gzip, in dependency order.
+
+   sml-gzip wraps the gzip container (RFC 1952) around the existing raw
+   DEFLATE/INFLATE engines and the CRC-32 from sml-codec. Three libraries are
+   vendored under ../ and pulled in here.
+
+   Include ordering — avoiding duplicate/clashing definitions:
+
+     * sml-codec is included exactly ONCE, at top level, so its `Crc32`
+       structure is visible to gzip.sml.
+
+     * sml-inflate is self-contained (no codec dependency) and exports the
+       `Inflate` structure we use for the body — `Word8Vector.vector ->
+       Word8Vector.vector`. Included at top level.
+
+     * sml-deflate is listed as a dependency too, but it ALSO re-includes
+       sml-codec and exports its OWN `Inflate` (string -> string option),
+       which would clash with sml-inflate's `Inflate` and re-bind `Crc32`.
+       We therefore include it inside a `local ... in end` that exports
+       nothing: the include happens (satisfying the dependency wiring) but no
+       names leak out, so there is exactly one visible `Crc32` and one visible
+       `Inflate`. *)
+
+$(SML_LIB)/basis/basis.mlb
+
+(* sml-deflate is loaded FIRST, inside a local that exports nothing under
+   MLton. It defines its own `Inflate` (string -> string option) and re-includes
+   sml-codec. We deliberately load sml-inflate and sml-codec AFTER it so that,
+   under the flat-`use` Poly/ML build (tools/polybuild, which does not honour MLB
+   `local` scoping), the LAST definitions of `Inflate` and `Crc32` win — namely
+   the byte-vector `Inflate` from sml-inflate and the `Crc32` from sml-codec that
+   gzip.sml actually calls. Under MLton the `local ... in end` already hides
+   sml-deflate entirely; the ordering makes Poly/ML agree. *)
+local
+  ../sml-deflate/sources.mlb
+in
+end
+
+../sml-codec/sources.mlb
+../sml-inflate/inflate.mlb
+
+gzip.sig
+gzip.sml
