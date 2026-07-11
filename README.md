@@ -52,6 +52,28 @@ val back = Gzip.decompress gz          (* = data, CRC verified *)
 val (hdr, body) = Gzip.decompressTo gz
 ```
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+round-trips a byte string through `compress`/`decompress`, replays it with a
+custom header, and triggers the `Gzip` exception on a corrupted stream (output
+is byte-identical under MLton and Poly/ML):
+
+```
+Input:  44 bytes
+Compressed (default header): 67 bytes
+Round-trip matches input:    true
+
+Custom header (Unix OS, filename, zero mtime):
+  os       = Unix
+  mtime    = 0
+  filename = fox.txt
+  body matches input: true
+
+Corrupted stream (magic byte zeroed):
+  Gzip "bad magic: not a gzip stream"
+```
+
 ## Build & test
 
 ```sh
