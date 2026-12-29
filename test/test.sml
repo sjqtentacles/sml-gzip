@@ -250,19 +250,26 @@ struct
           if i >= 4 andalso i < 8 then W8.fromInt (List.nth (bs, i - 4)) else W8V.sub (a, i))
       fun header { mtime, filename } =
         { mtime = mtime, os = Gzip.OSUnknown, filename = filename }
-      (* reads as `t`, and writing `t` gives the same bytes *)
-      fun mtimeIs name (bs, t) =
-        Harness.check name
-          ((#mtime (#1 (Gzip.decompressTo (withMtime bs))) = t
-            andalso vecEq (Gzip.compressWith (header { mtime = t, filename = NONE })
-                                             (strBytes "a"), withMtime bs))
-           handle _ => false)
+      (* Reads as `t` seconds; the `mtime` field is `t` itself if that fits an
+         `int`, else `t` - 2^32; and writing the header back gives the same
+         bytes. *)
+      fun mtimeIs name (bs, t : IntInf.int) =
+        let
+          fun hdr () = #1 (Gzip.decompressTo (withMtime bs))
+          val fits = case Int.maxInt of NONE => true | SOME m => t <= Int.toLarge m
+        in
+          Harness.check name ((Gzip.mtimeSeconds (hdr ()) = t) handle _ => false);
+          Harness.check (name ^ ": field and write-back")
+            ((Int.toLarge (#mtime (hdr ())) = (if fits then t else t - 4294967296)
+              andalso vecEq (Gzip.compressWith (hdr ()) (strBytes "a"), withMtime bs))
+             handle _ => false)
+        end
     in
       Harness.section "header fields";
       mtimeIs "mtime 0x12345678" ([0x78, 0x56, 0x34, 0x12], 305419896);
       mtimeIs "mtime 0x7FFFFFFF" ([0xFF, 0xFF, 0xFF, 0x7F], 2147483647);
-      mtimeIs "mtime 0x80000000 reads as -2^31" ([0, 0, 0, 0x80], ~2147483648);
-      mtimeIs "mtime 0xFFFFFFFF reads as -1" ([0xFF, 0xFF, 0xFF, 0xFF], ~1);
+      mtimeIs "mtime 0x80000000" ([0, 0, 0, 0x80], 2147483648);
+      mtimeIs "mtime 0xFFFFFFFF" ([0xFF, 0xFF, 0xFF, 0xFF], 4294967295);
       (* 2^32 is only an `int` where `int` is wide enough *)
       Harness.check "mtime of 2^32 is refused"
         ((ignore (Gzip.compressWith

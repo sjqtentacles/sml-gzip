@@ -24,6 +24,16 @@ struct
 
   val defaultHeader : header = { mtime = 0, os = OSUnknown, filename = NONE }
 
+  fun mtimeSeconds ({ mtime, ... } : header) : IntInf.int =
+    W32.toLargeInt (W32.fromInt mtime)
+
+  (* The MTIME field as an `int`: its value where `int` can hold every 32-bit
+     value, else read as signed, so that it always fits. *)
+  fun mtimeToInt (w : W32.word) : int =
+    case Int.maxInt of
+        SOME m => if Int.toLarge m < 0xFFFFFFFF then W32.toIntX w else W32.toInt w
+      | NONE => W32.toInt w
+
   (* ---------- small byte helpers ---------- *)
 
   fun b (n : int) : W8.word = W8.fromInt n
@@ -286,8 +296,7 @@ struct
               W32.orb
                 (W32.<< (W32.fromInt (sub (base+2)), 0w16),
                  W32.<< (W32.fromInt (sub (base+3)), 0w24))))
-      (* signed, so that every value fits a 32-bit `int` *)
-      val mtime = W32.toIntX (le32 (start + 4))
+      val mtime = mtimeToInt (le32 (start + 4))
       val os = byteToOs (sub (start + 9))
 
       val fextra   = (flg div 4)  mod 2

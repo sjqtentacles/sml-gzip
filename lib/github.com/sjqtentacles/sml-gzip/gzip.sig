@@ -23,11 +23,15 @@ sig
 
   (* A decoded / to-be-encoded gzip header. `mtime` is the modification time in
      Unix seconds (0 = "no timestamp"); `filename` is the optional original
-     name (FNAME). MTIME is an unsigned 32-bit field and `int` may have only 32
-     bits, so a time of 2^31 or more (2038 onwards) is read as `mtime` - 2^32 on
-     every compiler; `Word32.fromInt mtime` is the exact field, and writing the
-     negative value back gives the same bytes. *)
+     name (FNAME). MTIME is an unsigned 32-bit field. Where `int` has only 32
+     bits (MLton's default) a time of 2^31 or more, 2038 onwards, does not fit
+     and is read as that time - 2^32; where `int` is wider (Poly/ML) it is read
+     as it is. Use `mtimeSeconds` for a value that is the same on every
+     compiler. Writing a header back gives the same bytes either way. *)
   type header = { mtime : int, os : os, filename : string option }
+
+  (* The MTIME field as an unsigned number, 0 to 2^32 - 1, on every compiler. *)
+  val mtimeSeconds : header -> IntInf.int
 
   (* The default header used by `compress`: no timestamp, OS = unknown, no
      filename. *)

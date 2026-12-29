@@ -30,6 +30,7 @@ structure Gzip : sig
   datatype os = OSUnix | OSUnknown | OSOther of int
   type header = { mtime : int, os : os, filename : string option }
   val defaultHeader : header
+  val mtimeSeconds  : header -> IntInf.int
 
   val compress      : Word8Vector.vector -> Word8Vector.vector
   val compressWith  : header -> Word8Vector.vector -> Word8Vector.vector
@@ -42,8 +43,9 @@ end
 flag bits, truncation, a CRC-32 / ISIZE trailer mismatch, or trailing data that
 is not another member by raising `Gzip`. A file of several members (`cat a.gz
 b.gz`) decompresses to their data joined together, and `decompressTo` returns
-the first header. `mtime` is the 32-bit field read as a signed number, so that
-it fits MLton's `int`: `Word32.fromInt mtime` gives the unsigned value.
+the first header. `mtimeSeconds` gives the modification time on every compiler. The
+`mtime` field gives the same number, except that a time from 2038 onwards does
+not fit MLton's 32-bit `int` and is read there as that time - 2^32.
 
 ### Example
 
@@ -101,7 +103,7 @@ committed, so builds need no network.
 
 ## Tests
 
-47 deterministic checks: round-trips over empty, single-byte, ASCII,
+51 deterministic checks: round-trips over empty, single-byte, ASCII,
 highly-compressible, pseudo-random, and block-boundary (65535/65536/65537-byte)
 inputs; header-byte assertions (magic `1f 8b`, CM `08`); error cases (bad magic,
 unsupported CM, truncated trailer, corrupted CRC, empty input); the optional
