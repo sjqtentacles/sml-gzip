@@ -38,8 +38,12 @@ structure Gzip : sig
 end
 ```
 
-`decompress` rejects a bad magic, an unsupported compression method,
-truncation, or a CRC-32 / ISIZE trailer mismatch by raising `Gzip`.
+`decompress` rejects a bad magic, an unsupported compression method, reserved
+flag bits, truncation, a CRC-32 / ISIZE trailer mismatch, or trailing data that
+is not another member by raising `Gzip`. A file of several members (`cat a.gz
+b.gz`) decompresses to their data joined together, and `decompressTo` returns
+the first header. `mtime` is the 32-bit field read as a signed number, so that
+it fits MLton's `int`: `Word32.fromInt mtime` gives the unsigned value.
 
 ### Example
 
@@ -97,11 +101,12 @@ committed, so builds need no network.
 
 ## Tests
 
-20 deterministic checks: round-trips over empty, single-byte, ASCII,
+47 deterministic checks: round-trips over empty, single-byte, ASCII,
 highly-compressible, pseudo-random, and block-boundary (65535/65536/65537-byte)
 inputs; header-byte assertions (magic `1f 8b`, CM `08`); error cases (bad magic,
 unsupported CM, truncated trailer, corrupted CRC, empty input); the optional
-header API (filename round-trip); and — when `gzip(1)` is on `PATH` —
+header API (filename round-trip); multi-member streams, trailing data and
+truncation; header field limits (MTIME, reserved flags, NUL in a filename); and — when `gzip(1)` is on `PATH` —
 bidirectional interop with the system `gzip` (decode its output, and feed it
 ours). The interop checks skip gracefully if `gzip` is unavailable. Run
 `make all-tests`.
