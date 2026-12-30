@@ -6,5 +6,7 @@ $(SML_LIB)/basis/basis.mlb
 
 inflate.sig
 inflate.sml
+deflate.sig
+deflate.sml
 zlib.sig
 zlib.sml
